@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const ollamaModel = document.getElementById('ollama-model');
   const sourceLanguage = document.getElementById('source-language');
   const targetLanguage = document.getElementById('target-language');
+  const translationPrompt = document.getElementById('translation-prompt');
   const autoTranslate = document.getElementById('auto-translate');
   const saveBtn = document.getElementById('save-btn');
   const testConnectionBtn = document.getElementById('test-connection-btn');
@@ -15,12 +16,18 @@ document.addEventListener('DOMContentLoaded', function() {
     'ollamaModel', 
     'sourceLanguage', 
     'targetLanguage',
+    'translationPrompt',
     'autoTranslate'
   ], function(result) {
     if (result.ollamaEndpoint) ollamaEndpoint.value = result.ollamaEndpoint;
     if (result.ollamaModel) ollamaModel.value = result.ollamaModel;
     if (result.sourceLanguage) sourceLanguage.value = result.sourceLanguage;
     if (result.targetLanguage) targetLanguage.value = result.targetLanguage;
+    if (result.translationPrompt) {
+      translationPrompt.value = result.translationPrompt;
+    } else {
+      translationPrompt.value = 'You are a translator. Translate the following {source} text to {target}. Only return the translation, no explanations:\n\n"{text}"';
+    }
     if (result.autoTranslate) autoTranslate.checked = result.autoTranslate;
   });
 
@@ -40,6 +47,7 @@ document.addEventListener('DOMContentLoaded', function() {
       ollamaModel: ollamaModel.value,
       sourceLanguage: sourceLanguage.value,
       targetLanguage: targetLanguage.value,
+      translationPrompt: translationPrompt.value,
       autoTranslate: autoTranslate.checked
     }, function() {
       showStatus('Settings saved successfully!', 'success');

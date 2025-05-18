@@ -19,7 +19,8 @@ let settings = {
   ollamaModel: '',
   sourceLanguage: '',
   targetLanguage: '',
-  autoTranslate: false
+  targetLanguage: '',
+  translationPrompt: ''
 };
 
 // Load settings when the content script initializes
@@ -28,6 +29,7 @@ chrome.storage.sync.get([
   'ollamaModel', 
   'sourceLanguage', 
   'targetLanguage',
+  'translationPrompt',
   'autoTranslate'
 ], function(result) {
   settings = { ...settings, ...result };
@@ -169,7 +171,8 @@ function handleTranslate() {
     source: settings.sourceLanguage,
     target: settings.targetLanguage,
     model: settings.ollamaModel,
-    endpoint: settings.ollamaEndpoint
+    endpoint: settings.ollamaEndpoint,
+    prompt: settings.translationPrompt
   }, function(response) {
     isTranslating = false;
     translateButton.classList.remove('translating');

@@ -18,7 +18,7 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
  */
 async function translateText(request, sendResponse) {
   try {
-    const { text, source, target, model, endpoint } = request;
+    const { text, source, target, model, endpoint, prompt: customPrompt } = request;
     
     // Validate required parameters
     if (!text || !source || !target || !model || !endpoint) {
@@ -34,7 +34,9 @@ async function translateText(request, sendResponse) {
     }
     
     // Create prompt for translation
-    const prompt = createTranslationPrompt(text, source, target);
+    const prompt = customPrompt 
+      ? createCustomPrompt(customPrompt, text, source, target)
+      : createTranslationPrompt(text, source, target);
     
     console.log('Sending request to:', apiUrl);
     
@@ -91,7 +93,17 @@ async function translateText(request, sendResponse) {
 function createTranslationPrompt(text, sourceLanguage, targetLanguage) {
   return `You are a translator. Translate the following ${sourceLanguage} text to ${targetLanguage}. Only return the translation, no explanations:
   
-"${text}" /no_think`;
+"${text}"`;
+}
+
+/**
+ * Create a prompt using the custom template
+ */
+function createCustomPrompt(template, text, sourceLanguage, targetLanguage) {
+  return template
+    .replace(/{text}/g, text)
+    .replace(/{source}/g, sourceLanguage)
+    .replace(/{target}/g, targetLanguage);
 }
 
 /**

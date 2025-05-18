@@ -49,8 +49,8 @@
             <select id="source-language" required>
               <option value="" disabled selected>Select source language</option>
               <option value="English">English</option>
-              <option value="tranditional-Chinese">tranditional chinese</option>
-              <option value="simplified-Chinese">simplified chinese</option>
+              <option value="tranditional-Chinese">tranditional-Chinese</option>
+              <option value="simplified-Chinese">simplified-Chinese</option>
               <option value="Spanish">Spanish</option>
               <option value="German">German</option>
               <option value="French">French</option>
@@ -70,8 +70,8 @@
             <select id="target-language" required>
               <option value="" disabled selected>Select target language</option>
               <option value="English">English</option>
-              <option value="tranditional-Chinese">tranditional chinese</option>
-              <option value="simplified-Chinese">simplified chinese</option>
+              <option value="tranditional-Chinese">tranditional-Chinese</option>
+              <option value="simplified-Chinese">simplified-Chinese</option>
               <option value="Spanish">Spanish</option>
               <option value="German">German</option>
               <option value="French">French</option>
@@ -89,6 +89,17 @@
         
         <div class="form-section">
           <h2>Advanced Settings</h2>
+          
+          <div class="form-group">
+            <label for="translation-prompt">Translation Prompt Template</label>
+            <textarea 
+              id="translation-prompt" 
+              rows="4" 
+              placeholder="Enter your custom translation prompt template..."
+              required
+            ></textarea>
+            <p class="help-text">Use {text} for the text to translate, {source} for source language, and {target} for target language</p>
+          </div>
           
           <div class="form-group switch-group">
             <label for="auto-translate">
