@@ -20,13 +20,23 @@ async function translateText(request, sendResponse) {
   try {
     const { text, source, target, model, endpoint } = request;
     
+    // Validate required parameters
+    if (!text || !source || !target || !model || !endpoint) {
+      throw new Error('Missing required parameters');
+    }
+    
     // Format the endpoint URL
-    const apiUrl = endpoint.endsWith('/api') 
-      ? `${endpoint}/generate` 
-      : `${endpoint}/api/generate`;
+    let apiUrl = endpoint;
+    if (!apiUrl.endsWith('/api/generate')) {
+      apiUrl = apiUrl.endsWith('/api') 
+        ? `${apiUrl}/generate`
+        : `${apiUrl}/api/generate`;
+    }
     
     // Create prompt for translation
     const prompt = createTranslationPrompt(text, source, target);
+    
+    console.log('Sending request to:', apiUrl);
     
     // Call Ollama API
     const response = await fetch(apiUrl, {
@@ -41,11 +51,16 @@ async function translateText(request, sendResponse) {
       })
     });
     
+    console.log('Response status:', response.status);
+    
     if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`);
+      const errorText = await response.text();
+      console.error('API Error:', errorText);
+      throw new Error(`HTTP error! Status: ${response.status}. ${errorText}`);
     }
     
     const data = await response.json();
+    console.log('API Response:', data);
     
     if (!data.response) {
       throw new Error('Invalid response from Ollama API');
@@ -53,6 +68,8 @@ async function translateText(request, sendResponse) {
     
     // Extract and clean up translation from model response
     const translation = cleanupTranslation(data.response);
+    
+    console.log('Cleaned translation:', translation);
     
     sendResponse({ 
       success: true, 
@@ -72,11 +89,9 @@ async function translateText(request, sendResponse) {
  * Create a clear prompt for the translation model
  */
 function createTranslationPrompt(text, sourceLanguage, targetLanguage) {
-  return `Translate the following ${sourceLanguage} text to ${targetLanguage}:
+  return `You are a translator. Translate the following ${sourceLanguage} text to ${targetLanguage}. Only return the translation, no explanations:
   
-"${text}"
-
-Translation:`;
+"${text}" /no_think`;
 }
 
 /**
