@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Ollama Web Translator",
+  "name": "Ollama / LM Studio Web Translator",
   "version": "1.0.0",
-  "description": "Translate selected text on webpages using Ollama models",
+  "description": "Translate selected text on webpages using Ollama/LM Studio models",
   "action": {
     "default_popup": "popup.html"
   },

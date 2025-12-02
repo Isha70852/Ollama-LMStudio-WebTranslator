@@ -15,6 +15,7 @@ let isTranslating = false;
 let isTranslatingPage = false;
 let isPaused = false;
 let translationController = null;
+const translationCache = new Map();
 
 // Settings
 let settings = {
@@ -50,6 +51,19 @@ chrome.storage.onChanged.addListener(function(changes) {
     if (key in settings) {
       settings[key] = changes[key].newValue;
     }
+    
+    if ([
+      'provider',
+      'ollamaEndpoint',
+      'ollamaModel',
+      'lmStudioEndpoint',
+      'lmStudioModel',
+      'sourceLanguage',
+      'targetLanguage',
+      'translationPrompt'
+    ].includes(key)) {
+      translationCache.clear();
+    }
   }
 });
 
@@ -76,6 +90,65 @@ function getLanguageLabel() {
     return `${settings.sourceLanguage} -> ${settings.targetLanguage}`;
   }
   return 'Translation';
+}
+
+function buildCacheKey(text, providerConfig) {
+  return [
+    providerConfig.id,
+    providerConfig.model || '',
+    settings.sourceLanguage || '',
+    settings.targetLanguage || '',
+    settings.translationPrompt || '',
+    text
+  ].join('||');
+}
+
+function sendTranslationRequest(text, providerConfig) {
+  return new Promise(resolve => {
+    chrome.runtime.sendMessage({
+      action: 'translate',
+      text: text,
+      source: settings.sourceLanguage,
+      target: settings.targetLanguage,
+      model: providerConfig.model,
+      endpoint: providerConfig.endpoint,
+      provider: providerConfig.id,
+      prompt: settings.translationPrompt
+    }, response => {
+      if (chrome.runtime.lastError) {
+        resolve({
+          success: false,
+          error: chrome.runtime.lastError.message
+        });
+        return;
+      }
+      if (!response) {
+        resolve({
+          success: false,
+          error: 'No response from background script.'
+        });
+        return;
+      }
+      resolve(response);
+    });
+  });
+}
+
+async function translateWithCache(text, providerConfig) {
+  const cacheKey = buildCacheKey(text, providerConfig);
+
+  if (translationCache.has(cacheKey)) {
+    return {
+      success: true,
+      translation: translationCache.get(cacheKey)
+    };
+  }
+
+  const response = await sendTranslationRequest(text, providerConfig);
+  if (response.success) {
+    translationCache.set(cacheKey, response.translation);
+  }
+  return response;
 }
 
 // Initialize the content script
@@ -147,8 +220,9 @@ function handleTextSelection(e) {
 }
 
 // Handle translate button click
-function handleTranslate() {
-  if (!selectedText) return;
+async function handleTranslate() {
+  const textToTranslate = selectedText;
+  if (!textToTranslate) return;
   
   // Check if settings are configured
   const providerConfig = getActiveProvider();
@@ -199,43 +273,41 @@ function handleTranslate() {
     resultBox.classList.add('show');
   }, 10);
   
-  // Send message to background script for translation
-  chrome.runtime.sendMessage({
-    action: 'translate',
-    text: selectedText,
-    source: settings.sourceLanguage,
-    target: settings.targetLanguage,
-    model: providerConfig.model,
-    endpoint: providerConfig.endpoint,
-    provider: providerConfig.id,
-    prompt: settings.translationPrompt
-  }, function(response) {
-    isTranslating = false;
-    translateButton.classList.remove('translating');
-    
-    // Reset translate button
-    translateButton.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m5 8 6 6"></path>
-        <path d="m4 14 6-6 2-3"></path>
-        <path d="M2 5h12"></path>
-        <path d="M7 2h1"></path>
-        <path d="m22 22-5-10-5 10"></path>
-        <path d="M14 18h6"></path>
-      </svg>
-      Translate
+  let response;
+  try {
+    response = await translateWithCache(textToTranslate, providerConfig);
+  } catch (error) {
+    response = {
+      success: false,
+      error: error?.message || 'Translation failed.'
+    };
+  }
+
+  isTranslating = false;
+  translateButton.classList.remove('translating');
+  
+  // Reset translate button
+  translateButton.innerHTML = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m5 8 6 6"></path>
+      <path d="m4 14 6-6 2-3"></path>
+      <path d="M2 5h12"></path>
+      <path d="M7 2h1"></path>
+      <path d="m22 22-5-10-5 10"></path>
+      <path d="M14 18h6"></path>
+    </svg>
+    Translate
+  `;
+  
+  // Update result content
+  if (response && response.success) {
+    resultBox.querySelector('.result-content').textContent = response.translation;
+  } else {
+    const errorMessage = response?.error || 'Translation failed. Please try again.';
+    resultBox.querySelector('.result-content').innerHTML = `
+      <span class="ollama-error">${errorMessage}</span>
     `;
-    
-    // Update result content
-    if (response && response.success) {
-      resultBox.querySelector('.result-content').textContent = response.translation;
-    } else {
-      const errorMessage = response?.error || 'Translation failed. Please try again.';
-      resultBox.querySelector('.result-content').innerHTML = `
-        <span class="ollama-error">${errorMessage}</span>
-      `;
-    }
-  });
+  }
 }
 
 // Remove the translation result box
@@ -357,7 +429,9 @@ async function translateFullPage() {
     }
 
     // Process text nodes in chunks
-    const chunkSize = 5;
+    const chunkSize = 20;
+    let processedNodes = 0;
+
     for (let i = 0; i < textNodes.length; i += chunkSize) {
       // Check if translation was aborted
       if (translationController.signal.aborted) {
@@ -372,28 +446,35 @@ async function translateFullPage() {
       const chunk = textNodes.slice(i, i + chunkSize);
       const texts = chunk.map(node => node.textContent.trim());
 
-      // Update progress bar
-      progressBar.style.transform = `scaleX(${(i + 1) / textNodes.length})`;
+      const translations = [];
+      for (const text of texts) {
+        while (isPaused && !translationController.signal.aborted) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
 
-      // Translate chunk
-      const translations = await Promise.all(
-        texts.map(text =>
-          new Promise(resolve => {
-            chrome.runtime.sendMessage({
-              action: 'translate',
-              text: text,
-              source: settings.sourceLanguage,
-              target: settings.targetLanguage,
-              model: providerConfig.model,
-              endpoint: providerConfig.endpoint,
-              provider: providerConfig.id,
-              prompt: settings.translationPrompt
-            }, response => {
-              resolve(response.success ? response.translation : null);
-            });
-          })
-        )
-      );
+        if (translationController.signal.aborted) {
+          break;
+        }
+
+        if (!text) {
+          translations.push(null);
+        } else {
+          let response;
+          try {
+            response = await translateWithCache(text, providerConfig);
+          } catch (error) {
+            response = { success: false };
+          }
+          translations.push(response && response.success ? response.translation : null);
+        }
+
+        processedNodes += 1;
+        progressBar.style.transform = `scaleX(${Math.min(1, processedNodes / textNodes.length)})`;
+      }
+
+      if (translationController.signal.aborted) {
+        break;
+      }
 
       // Insert translations
       chunk.forEach((node, index) => {
@@ -411,7 +492,7 @@ async function translateFullPage() {
       });
 
       // Small delay between chunks to avoid overwhelming the API
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise(resolve => setTimeout(resolve, 50));
     }
   } catch (error) {
     console.error('Full page translation error:', error);
