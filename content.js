@@ -18,18 +18,24 @@ let translationController = null;
 
 // Settings
 let settings = {
+  provider: 'ollama',
   ollamaEndpoint: '',
   ollamaModel: '',
+  lmStudioEndpoint: '',
+  lmStudioModel: '',
   sourceLanguage: '',
   targetLanguage: '',
-  targetLanguage: '',
-  translationPrompt: ''
+  translationPrompt: '',
+  autoTranslate: false
 };
 
 // Load settings when the content script initializes
 chrome.storage.sync.get([
+  'provider',
   'ollamaEndpoint', 
   'ollamaModel', 
+  'lmStudioEndpoint',
+  'lmStudioModel',
   'sourceLanguage', 
   'targetLanguage',
   'translationPrompt',
@@ -46,6 +52,31 @@ chrome.storage.onChanged.addListener(function(changes) {
     }
   }
 });
+
+function getActiveProvider() {
+  const providerId = (settings.provider || 'ollama').toLowerCase();
+  if (providerId === 'lmstudio') {
+    return {
+      id: 'lmstudio',
+      label: 'LM Studio',
+      endpoint: settings.lmStudioEndpoint,
+      model: settings.lmStudioModel
+    };
+  }
+  return {
+    id: 'ollama',
+    label: 'Ollama',
+    endpoint: settings.ollamaEndpoint,
+    model: settings.ollamaModel
+  };
+}
+
+function getLanguageLabel() {
+  if (settings.sourceLanguage && settings.targetLanguage) {
+    return `${settings.sourceLanguage} -> ${settings.targetLanguage}`;
+  }
+  return 'Translation';
+}
 
 // Initialize the content script
 function init() {
@@ -120,8 +151,9 @@ function handleTranslate() {
   if (!selectedText) return;
   
   // Check if settings are configured
-  if (!settings.ollamaEndpoint || !settings.ollamaModel) {
-    showError('Ollama API not configured. Please check the extension settings.');
+  const providerConfig = getActiveProvider();
+  if (!providerConfig.endpoint || !providerConfig.model) {
+    showError(`${providerConfig.label} is not configured. Please check the extension settings.`);
     return;
   }
 
@@ -142,7 +174,7 @@ function handleTranslate() {
     resultBox.className = 'ollama-translation-result';
     resultBox.innerHTML = `
       <div class="result-header">
-        <span class="result-title">${settings.sourceLanguage} → ${settings.targetLanguage}</span>
+        <span class="result-title">${getLanguageLabel()}</span>
         <button class="result-close">×</button>
       </div>
       <div class="result-content">Translating...</div>
@@ -173,8 +205,9 @@ function handleTranslate() {
     text: selectedText,
     source: settings.sourceLanguage,
     target: settings.targetLanguage,
-    model: settings.ollamaModel,
-    endpoint: settings.ollamaEndpoint,
+    model: providerConfig.model,
+    endpoint: providerConfig.endpoint,
+    provider: providerConfig.id,
     prompt: settings.translationPrompt
   }, function(response) {
     isTranslating = false;
@@ -254,6 +287,12 @@ function showError(message) {
 // Handle full page translation
 async function translateFullPage() {
   if (isTranslatingPage) return;
+
+  const providerConfig = getActiveProvider();
+  if (!providerConfig.endpoint || !providerConfig.model) {
+    alert(`Please configure ${providerConfig.label} in the extension settings before running a full page translation.`);
+    return;
+  }
   
   isTranslatingPage = true;
   isPaused = false;
@@ -345,8 +384,9 @@ async function translateFullPage() {
               text: text,
               source: settings.sourceLanguage,
               target: settings.targetLanguage,
-              model: settings.ollamaModel,
-              endpoint: settings.ollamaEndpoint,
+              model: providerConfig.model,
+              endpoint: providerConfig.endpoint,
+              provider: providerConfig.id,
               prompt: settings.translationPrompt
             }, response => {
               resolve(response.success ? response.translation : null);

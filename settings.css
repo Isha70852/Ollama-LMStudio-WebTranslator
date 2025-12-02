@@ -131,6 +131,19 @@ textarea:focus {
   margin-top: 8px;
 }
 
+.provider-section {
+  display: none;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--bg-dark);
+  margin-top: 16px;
+}
+
+.provider-section.active {
+  display: block;
+}
+
 .switch-group {
   display: flex;
   align-items: center;

@@ -16,28 +16,59 @@
     <div class="settings-content">
       <form id="settings-form">
         <div class="form-section">
-          <h2>Ollama API Configuration</h2>
-          
+          <h2>Translation Provider</h2>
+
           <div class="form-group">
-            <label for="ollama-endpoint">API Endpoint</label>
-            <input 
-              type="url" 
-              id="ollama-endpoint" 
-              placeholder="http://localhost:11434/api" 
-              required
-            >
-            <p class="help-text">The URL of your Ollama API (e.g., http://localhost:11434/api)</p>
+            <label for="provider">Provider</label>
+            <select id="provider" required>
+              <option value="ollama">Ollama</option>
+              <option value="lmstudio">LM Studio</option>
+            </select>
+            <p class="help-text">Choose which local service will perform translations.</p>
           </div>
           
-          <div class="form-group">
-            <label for="ollama-model">Model Name</label>
-            <input 
-              type="text" 
-              id="ollama-model" 
-              placeholder="llama2" 
-              required
-            >
-            <p class="help-text">Name of the Ollama model you want to use for translations</p>
+          <div id="ollama-settings" class="provider-section">
+            <div class="form-group">
+              <label for="ollama-endpoint">Ollama API Endpoint</label>
+              <input 
+                type="url" 
+                id="ollama-endpoint" 
+                placeholder="http://localhost:11434/api" 
+              >
+              <p class="help-text">The URL of your Ollama API (e.g., http://localhost:11434/api)</p>
+            </div>
+            
+            <div class="form-group">
+              <label for="ollama-model">Ollama Model Name</label>
+              <input 
+                type="text" 
+                id="ollama-model" 
+                placeholder="llama2" 
+              >
+              <p class="help-text">Name of the Ollama model you want to use for translations</p>
+            </div>
+          </div>
+
+          <div id="lmstudio-settings" class="provider-section">
+            <div class="form-group">
+              <label for="lmstudio-endpoint">LM Studio Server URL</label>
+              <input 
+                type="url" 
+                id="lmstudio-endpoint" 
+                placeholder="http://localhost:1234/v1" 
+              >
+              <p class="help-text">Base URL of the LM Studio HTTP server (set it in LM Studio &gt; Dev API)</p>
+            </div>
+
+            <div class="form-group">
+              <label for="lmstudio-model">LM Studio Model Name</label>
+              <input 
+                type="text" 
+                id="lmstudio-model" 
+                placeholder="my-local-model" 
+              >
+              <p class="help-text">Name of the model you've loaded inside LM Studio</p>
+            </div>
           </div>
         </div>
         
